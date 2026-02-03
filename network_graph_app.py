@@ -11,8 +11,11 @@ from dotenv import load_dotenv
 import plotly.graph_objects as go
 from dash import Dash, dcc, html, Input, Output, callback
 import plotly.express as px
+from components.load_json import load_jsonl
+from components.extraction_helper import extract_nodes_edges
 
-json_file = os.getenv("JSON_FILE")
+load_dotenv()
+JSON_FILE_ENV = os.getenv("JSON_FILE")
 
 class NetworkGraphApp:
     """Main application class for network graph visualization."""
@@ -23,145 +26,8 @@ class NetworkGraphApp:
         self.app = Dash(__name__)
         self.setup_app()
     
-    def load_jsonl(self):
-        """Load and parse JSONL file into a pandas DataFrame."""
-        data = []
-        try:
-            with open(self.jsonl_file, 'r', encoding='utf-8') as f:
-                for line in f:
-                    if line.strip():
-                        data.append(json.loads(line))
-            self.df = pd.DataFrame(data)
-            print(f"Successfully loaded {len(self.df)} records from {self.jsonl_file}")
-        except FileNotFoundError:
-            print(f"Error: File '{self.jsonl_file}' not found. Creating sample data...")
-            self.create_sample_data()
-        except Exception as e:
-            print(f"Error loading JSONL: {e}")
-            self.create_sample_data()
-    
-    def create_sample_data(self):
-        """Create sample data for demonstration purposes."""
-        sample_data = [
-            {
-                "id": 1,
-                "text": "Sample text about AI and machine learning",
-                "source": "research_paper",
-                "project_id": "project_a",
-                "type": "document",
-                "entities": [
-                    {"id": 1, "label": "Technology", "text": "AI", "certainty": 0.95},
-                    {"id": 2, "label": "Technology", "text": "Machine Learning", "certainty": 0.92},
-                    {"id": 3, "label": "Concept", "text": "Neural Networks", "certainty": 0.88}
-                ],
-                "relations": [
-                    {"id": 1, "from_id": 1, "to_id": 2, "type": "includes"},
-                    {"id": 2, "from_id": 2, "to_id": 3, "type": "uses"}
-                ]
-            },
-            {
-                "id": 2,
-                "text": "Discussion about data science and analytics",
-                "source": "blog_post",
-                "project_id": "project_a",
-                "type": "article",
-                "entities": [
-                    {"id": 4, "label": "Field", "text": "Data Science", "certainty": 0.97},
-                    {"id": 5, "label": "Method", "text": "Analytics", "certainty": 0.90},
-                    {"id": 2, "label": "Technology", "text": "Machine Learning", "certainty": 0.85}
-                ],
-                "relations": [
-                    {"id": 3, "from_id": 4, "to_id": 5, "type": "involves"},
-                    {"id": 4, "from_id": 4, "to_id": 2, "type": "applies"}
-                ]
-            },
-            {
-                "id": 3,
-                "text": "Overview of cloud computing services",
-                "source": "technical_doc",
-                "project_id": "project_b",
-                "type": "documentation",
-                "entities": [
-                    {"id": 6, "label": "Technology", "text": "Cloud Computing", "certainty": 0.96},
-                    {"id": 7, "label": "Service", "text": "AWS", "certainty": 0.93},
-                    {"id": 8, "label": "Service", "text": "Azure", "certainty": 0.91}
-                ],
-                "relations": [
-                    {"id": 5, "from_id": 6, "to_id": 7, "type": "provides"},
-                    {"id": 6, "from_id": 6, "to_id": 8, "type": "provides"}
-                ]
-            }
-        ]
-        self.df = pd.DataFrame(sample_data)
-        print("Created sample data for demonstration")
-    
     def extract_nodes_edges(self, filtered_df):
-        """Extract nodes and edges from filtered DataFrame.
-        
-        Entities are uniqued by their text value, not by ID.
-        This means 'Machine Learning' with id=4 and id=10 are treated as the same entity.
-        """
-        nodes_list = []
-        edges_list = []
-        
-        # Track unique entities by text (not ID)
-        entity_dict = {}  # Key: text, Value: entity data
-        # Map original IDs to text for relation processing
-        id_to_text_map = {}
-        
-        for _, row in filtered_df.iterrows():
-            entities = row.get('entities', [])
-            relations = row.get('relations', [])
-            
-            # Process entities - track by text
-            for entity in entities:
-                entity_text = entity.get('text', '').strip()
-                entity_id = entity.get('id')
-                entity_label = entity.get('label', 'Unknown')
-                entity_certainty = entity.get('certainty', 0.0)
-                
-                # Map this ID to its text for later relation processing
-                id_to_text_map[entity_id] = entity_text
-                
-                # If we haven't seen this text before, or if this has higher certainty, update
-                if entity_text not in entity_dict:
-                    entity_dict[entity_text] = {
-                        'text': entity_text,
-                        'label': entity_label,
-                        'certainty': entity_certainty,
-                        'original_ids': [entity_id]
-                    }
-                else:
-                    # Update to higher certainty if available
-                    if entity_certainty > entity_dict[entity_text]['certainty']:
-                        entity_dict[entity_text]['certainty'] = entity_certainty
-                        entity_dict[entity_text]['label'] = entity_label
-                    # Track all original IDs for this text
-                    if entity_id not in entity_dict[entity_text]['original_ids']:
-                        entity_dict[entity_text]['original_ids'].append(entity_id)
-            
-            # Process relations - convert IDs to text
-            for relation in relations:
-                from_id = relation.get('from_id')
-                to_id = relation.get('to_id')
-                
-                # Convert IDs to text using our mapping
-                from_text = id_to_text_map.get(from_id)
-                to_text = id_to_text_map.get(to_id)
-                
-                # Only add edge if both entities exist
-                if from_text and to_text:
-                    edge = {
-                        'from_text': from_text,
-                        'to_text': to_text,
-                        'type': relation.get('type', 'related')
-                    }
-                    # Avoid duplicate edges
-                    if edge not in edges_list:
-                        edges_list.append(edge)
-        
-        nodes_list = list(entity_dict.values())
-        return nodes_list, edges_list
+        return extract_nodes_edges(filtered_df)
     
     def get_all_entity_labels(self):
         """Get all unique entity labels from the dataset."""
@@ -356,7 +222,7 @@ class NetworkGraphApp:
     def setup_app(self):
         """Setup the Dash application layout and callbacks."""
         # Load data
-        self.load_jsonl()
+        self.df = load_jsonl(self.jsonl_file)
         
         # Get unique values for filters
         sources = ['All'] + sorted(self.df['source'].unique().tolist()) if 'source' in self.df.columns else ['All']
@@ -444,6 +310,24 @@ class NetworkGraphApp:
                 
                 # Metric Cards Row
                 html.Div([
+                    # Total Rows Card
+                    html.Div([
+                        html.Div([
+                            html.Div([
+                                html.I(className="fas fa-circle-nodes", style={'fontSize': '40px', 'color': '#3498db', 'marginBottom': '10px'}),
+                            ], style={'textAlign': 'center'}),
+                            html.H3("Total Rows", style={'color': '#7f8c8d', 'fontSize': '16px', 'margin': '10px 0'}),
+                            html.H2(id='total-rows-metric', children="0", style={'color': '#2c3e50', 'fontSize': '36px', 'margin': '0', 'fontWeight': 'bold'}),
+                        ], style={
+                            'backgroundColor': 'white',
+                            'padding': '25px',
+                            'borderRadius': '10px',
+                            'boxShadow': '0 2px 8px rgba(0,0,0,0.1)',
+                            'textAlign': 'center',
+                            'height': '100%'
+                        })
+                    ], style={'width': '30%', 'display': 'inline-block', 'marginRight': '4%'}),
+
                     # Total Nodes Card
                     html.Div([
                         html.Div([
@@ -460,7 +344,7 @@ class NetworkGraphApp:
                             'textAlign': 'center',
                             'height': '100%'
                         })
-                    ], style={'width': '48%', 'display': 'inline-block', 'marginRight': '4%'}),
+                    ], style={'width': '30%', 'display': 'inline-block', 'marginRight': '4%'}),
                     
                     # Total Relations Card
                     html.Div([
@@ -478,7 +362,7 @@ class NetworkGraphApp:
                             'textAlign': 'center',
                             'height': '100%'
                         })
-                    ], style={'width': '48%', 'display': 'inline-block'}),
+                    ], style={'width': '30%', 'display': 'inline-block'}),
                 ], style={'marginBottom': '30px'}),
                 
                 # Charts Row
@@ -524,6 +408,7 @@ class NetworkGraphApp:
         # Define callbacks
         @self.app.callback(
             [Output('network-graph', 'figure'),
+             Output('total-rows-metric', 'children'),
              Output('total-nodes-metric', 'children'),
              Output('total-relations-metric', 'children'),
              Output('nodes-per-label-chart', 'figure'),
@@ -693,8 +578,8 @@ class NetworkGraphApp:
                         font=dict(size=16, color='#7f8c8d')
                     )]
                 )
-            
-            return network_fig, str(total_nodes), str(total_relations), nodes_chart, relations_chart
+
+            return network_fig,str(len(filtered_df)),str(total_nodes), str(total_relations), nodes_chart, relations_chart
     
     def run(self, debug=True, port=8050):
         """Run the Dash application."""
@@ -710,5 +595,5 @@ class NetworkGraphApp:
 
 if __name__ == '__main__':
     # Create and run the application
-    app = NetworkGraphApp(jsonl_file=json_file)
+    app = NetworkGraphApp(jsonl_file=JSON_FILE_ENV)
     app.run(debug=True, port=8060)
