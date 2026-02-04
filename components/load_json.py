@@ -31,7 +31,16 @@ def load_jsonl(jsonl_file: str) -> Optional[pd.DataFrame]:
                     data.append(json.loads(clean_line))
         
         print(f"✅ Successfully loaded {len(data)} records from {jsonl_file}")
-        return pd.DataFrame(data)
+        df = pd.DataFrame(data)
+        label_mapping = {
+            "F": "Functional",
+            "Functional": "Functional",
+            "Functionality": "Functional",
+        }
+
+        # Apply mapping to the pandas DataFrame
+        df["type_grouped"] = df["type"].apply(lambda x: label_mapping.get(x, "Non-Functional"))
+        return df
 
     except FileNotFoundError:
         print(f"❌ Error: File '{jsonl_file}' not found.")

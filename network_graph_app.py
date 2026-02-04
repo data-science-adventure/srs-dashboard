@@ -108,6 +108,8 @@ class NetworkGraphApp:
                 Output("total-rows-metric", "children"),
                 Output("total-nodes-metric", "children"),
                 Output("total-relations-metric", "children"),
+                Output("sentences-per-source-chart", "figure"),
+                Output("sentences-per-source-and-type-chart", "figure"),
                 Output("nodes-per-label-chart", "figure"),
                 Output("relations-per-type-chart", "figure"),
             ],

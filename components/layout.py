@@ -66,7 +66,7 @@ def create_layout(sources, project_ids, entity_labels, relation_types, jsonl_fil
                         style={"width": "45%", "display": "inline-block"},
                     ),
                 ],
-                style={"marginBottom": "20px", "padding": "20px"},
+                style={"marginBottom": "0px", "padding": "20px"},
             ),
 
             # --- FILTER PANEL: ROW 2 (Multi-select Labels & Relations) ---
@@ -125,6 +125,12 @@ def create_layout(sources, project_ids, entity_labels, relation_types, jsonl_fil
                     # Statistical Charts Row
                     html.Div(
                         [
+                            html.Div([dcc.Graph(id="sentences-per-source-chart", config={"displayModeBar": False})],
+                                     style={"width": "48%", "display": "inline-block", "marginRight": "4%", "marginBottom": "30px"}),
+
+                            html.Div([dcc.Graph(id="sentences-per-source-and-type-chart", config={"displayModeBar": False})],
+                                     style={"width": "48%", "display": "inline-block", "marginBottom": "30px"}),
+
                             html.Div([dcc.Graph(id="nodes-per-label-chart", config={"displayModeBar": False})],
                                      style={"width": "48%", "display": "inline-block", "marginRight": "4%"}),
                             html.Div([dcc.Graph(id="relations-per-type-chart", config={"displayModeBar": False})],
