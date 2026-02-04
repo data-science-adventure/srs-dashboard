@@ -75,3 +75,25 @@ def extract_nodes_edges(filtered_df):
     
     nodes_list = list(entity_dict.values())
     return nodes_list, edges_list
+
+
+
+
+def get_all_entity_labels(df):
+    """Get all unique entity labels from the dataset."""
+    all_labels = set()
+    for _, row in df.iterrows():
+        entities = row.get('entities', [])
+        for entity in entities:
+            all_labels.add(entity.get('label', 'Unknown'))
+    return sorted(list(all_labels))
+
+
+def get_all_relation_types(df):
+    """Get all unique relation types from the dataset."""
+    all_types = set()
+    for _, row in df.iterrows():
+        relations = row.get('relations', [])
+        for relation in relations:
+            all_types.add(relation.get('type', 'related'))
+    return sorted(list(all_types))
